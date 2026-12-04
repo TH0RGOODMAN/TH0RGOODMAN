@@ -1,8 +1,17 @@
 # 你好，我是 hea1 👋
 
-这些项目由我从实际需求出发，与 AI 一起实现和迭代——最近做了两个顺手的本地小工具，也留着几个把**建模、可视化与交互**规则拆开来玩的浏览器实验。
+这些项目由我从实际需求出发，与 AI 一起实现和迭代——近期围绕**大模型在线推理性能剖析与算力系统可靠性**在 96GB Blackwell 真机上完成了两组闭环实测与流式网关/路由实现，也做过顺手的本地 MCP 工具和几个把**建模、可视化与交互**规则拆开来玩的浏览器实验。
 
 **[个人主页 hea1.org →](https://hea1.org/)** · [实验笔记](https://hea1.org/notes/)
+
+## 大模型推理与算力可靠性实测
+
+- **[SLO-Guard (`llm-serving-guard-96g`)](https://github.com/TH0RGOODMAN/llm-serving-guard-96g)**（MIT）— 面向单节点高密度推理（`vLLM` + 非量化 `Qwen3-32B` BF16 / Blackwell 原生 `FP8 KV Cache`）的 Roofline 硬件标定与无侵入式 OpenAI SSE 双车道流控降级网关。
+
+  实测摘要：单并发解码达物理显存带宽上限 `95.0%`；`FP8 KV` 扩容上下文池 `1.88×`（`173,056` Tokens）；3 随机种子混合突发下短查询 P95 TTFT 压缩 `22.4×`（`3.48s → 0.156s`），短查询 SLO 与重型任务完成率双 `100%` · 含零显卡本机回放 `src/demo_local.py`
+- **[Sentinel-Router (`llm-gray-failure-sentinel`)](https://github.com/TH0RGOODMAN/llm-gray-failure-sentinel)**（MIT）— 面向多副本 `vLLM` 推理集群隐性“亚健康灰故障”（`/health` 仍返回 `200 OK` 但尾延迟劣化）的跨层物理指纹解耦与被动流式遥测自愈负载均衡器。
+
+  实测摘要：融合轻量级 NVML 功耗与显存控制器利用率消除纯延迟重叠模糊性（112 条流式样本四工况识别准确率 `91.1%`）；同卡双独立 `vLLM` 副本测试下故障期慢卡用户流量泄漏压降 `80.5%`（`48.7% → 9.5%`），P90 首字延迟压缩 `4.6×`（`432ms → 93ms`），故障消除约 `2s` 内经金丝雀探测自动恢复均衡负载 · 含零显卡本机回放 `src/demo_local.py`
 
 ## 近期工具
 

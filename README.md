@@ -6,12 +6,12 @@
 
 ## 大模型推理与算力可靠性实测
 
-- **[SLO-Guard (`llm-serving-guard-96g`)](https://github.com/TH0RGOODMAN/llm-serving-guard-96g)** [![CI](https://github.com/TH0RGOODMAN/llm-serving-guard-96g/actions/workflows/ci.yml/badge.svg)](https://github.com/TH0RGOODMAN/llm-serving-guard-96g/actions/workflows/ci.yml)（MIT）— 面向单节点高密度推理（`vLLM` + 非量化 `Qwen3-32B` BF16 / Blackwell 原生 `FP8 KV Cache`）的 Roofline 标定、`@triton.jit` 融合算子剖析与无侵入式 OpenAI SSE 双车道流控降级网关。
+- **[SLO-Guard (`llm-serving-guard-96g`)](https://github.com/TH0RGOODMAN/llm-serving-guard-96g)** [![CI](https://github.com/TH0RGOODMAN/llm-serving-guard-96g/actions/workflows/ci.yml/badge.svg)](https://github.com/TH0RGOODMAN/llm-serving-guard-96g/actions/workflows/ci.yml)（MIT）— 面向单节点高密度推理（`vLLM` / `SGLang` + `Qwen3-32B` BF16 / 原生 `FP8` / `AWQ INT4`）的跨架构 Roofline 标定、`@triton.jit` 融合算子剖析、PD 分离 `FP8 KV` 压缩与 OpenAI SSE 双车道流控降级网关。
 
-  实测摘要：单并发解码达物理显存带宽上限 `94.9%`；`FP8 KV` 扩容上下文池 `1.88×`（`173,056` Tokens）；手写 Triton 单遍融合 `RMSNorm` 较 Eager 提速 `7.3×–10.5×`（片外稳态 `1,522.8 GB/s`）；3 随机种子混合突发下短查询 P95 TTFT 压缩 `22.4×`（`3.48s → 0.156s`），短查询 SLO 与重型任务完成率双 `100%` · 含 `pytest` 套件与零显卡回放 `src/demo_local.py`
-- **[Sentinel-Router (`llm-gray-failure-sentinel`)](https://github.com/TH0RGOODMAN/llm-gray-failure-sentinel)** [![CI](https://github.com/TH0RGOODMAN/llm-gray-failure-sentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/TH0RGOODMAN/llm-gray-failure-sentinel/actions/workflows/ci.yml)（MIT）— 面向多副本 `vLLM` 推理集群隐性“亚健康灰故障”（`/health` 仍返回 `200 OK` 但尾延迟劣化）的跨层物理指纹解耦与被动流式遥测自愈负载均衡器。
+  实测摘要：96GB Blackwell 理论峰值 `1,792 GB/s`、纯显存拷贝基线 `1,461.9 GB/s`，单并发解码达实测带宽 `94.9%`，手写 Triton 融合 `RMSNorm` 提速 `7.3×–10.5×`（含跨架构 `L4 / T4` 复现与原始 Perfetto `.json.gz` 火焰图归档）；3 随机种子混合突发下短查询 P95 TTFT 压缩 `22.4×`（`3.48s → 0.156s`），双车道流控实现短查询 SLO 与重型任务完成率双 `100%`；`v1.1` 新增 Python 3.12 下 `SGLang (RadixAttention)` vs `vLLM (APC)`（共享前缀 RAG 首字延迟再降 `32.0%`）、`HumanEval (N=164) / GSM8K (N=200)` 上 `BF16 / FP8 / AWQ INT4` 精度—吞吐帕累托评测、投机采样（`C=1` 提速 `4.39×`）及 PD 分离 `FP8 KV` 传输压缩（`2.0×` 减半、`1.60×–1.98×` 加速） · 含 11 项 `pytest` 与零显卡回放 `src/demo_local.py`
+- **[Sentinel-Router (`llm-gray-failure-sentinel`)](https://github.com/TH0RGOODMAN/llm-gray-failure-sentinel)** [![CI](https://github.com/TH0RGOODMAN/llm-gray-failure-sentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/TH0RGOODMAN/llm-gray-failure-sentinel/actions/workflows/ci.yml)（MIT）— 面向多副本 `vLLM` 推理集群隐性“亚健康灰故障”（`/health` 仍返回 `200 OK` 但尾延迟劣化）的实时 NVML 跨层物理指纹闭环与被动流式遥测自愈负载均衡器。
 
-  实测摘要：融合轻量级 NVML 功耗与显存控制器利用率消除纯延迟重叠模糊性（112 条流式样本四工况识别准确率 `91.1%`）；同卡双独立 `vLLM` 副本测试下故障期慢卡用户流量泄漏压降 `80.5%`（`48.7% → 9.5%`），P90 首字延迟压缩 `4.6×`（`432ms → 93ms`），故障消除约 `2s` 内经金丝雀探测自动恢复均衡负载 · 含 `pytest` 套件与零显卡回放 `src/demo_local.py`
+  实测摘要：内置实时 `pynvml` / HTTP `/telemetry` Sidecar 闭环，融合 GPU 功耗与显存控制器利用率消除纯延迟时间片重叠模糊性（112 条流式样本四工况识别准确率 `91.1%`）；96GB Blackwell 双 `vLLM` 副本测试下慢卡泄漏压降 `80.5%`（`48.7% → 9.5%`）、P90 TTFT 压缩 `4.6×`（`432ms → 93ms`）；`v1.1` 新增零软件代理双独立物理 `NVIDIA L4 24GB` 真机隔离测试（756 条流），慢卡非探测泄漏较轮询削减 `73.5%`（`48.72% → 12.91%`），故障期用户 SLO 由 `56.41%` 跃升至 `87.09%`，故障消除后经金丝雀探测自动自愈 · 含 9 项 `pytest` 与零显卡回放 `src/demo_local.py`
 
 ## 近期工具
 
